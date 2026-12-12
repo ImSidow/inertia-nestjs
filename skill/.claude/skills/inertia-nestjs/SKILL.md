@@ -1,6 +1,6 @@
 ---
 name: inertia-nestjs
-description: NestJS + Inertia.js adapter usage. Use when wiring InertiaModule, rendering pages with @Inertia, handling validation errors or exceptions, setting up SSR, testing Inertia responses, or scaffolding a new React frontend.
+description: NestJS + Inertia.js adapter usage. Use when wiring InertiaModule, rendering pages with @Inertia, handling validation errors or exceptions, setting up SSR, testing Inertia responses, or scaffolding a new React or Vue frontend.
 ---
 
 # inertia-nestjs
@@ -23,7 +23,7 @@ import { HandleInertiaRequests, InertiaModule } from 'inertia-nestjs';
       ssr: {
         enabled: true,
         url: 'http://127.0.0.1:13714', // SSR server; /render is appended automatically
-        bundlePath: 'bootstrap/ssr/ssr.js',
+        // bundlePath: omit it — bootstrap/ssr/ssr.mjs (scaffold output) and ssr.js are found automatically; a wrong path silently disables SSR
         timeout: 5000, // ms before falling back to CSR
         exclude: ['/admin/*'], // glob patterns to skip SSR for (falls back to CSR); '/admin' matches only that exact path, '/admin/*' matches everything under it
       },
@@ -65,7 +65,7 @@ The handler's return value is the props object. `url` defaults to `req.originalU
 ## Prop Helpers
 
 ```typescript
-import { lazy, always, defer, merge } from 'inertia-nestjs';
+import { lazy, always, defer, merge, deepMerge, once, scroll } from 'inertia-nestjs';
 
 return {
   users: lazy(() => this.usersService.findAll()), // only on partial reloads that request it
@@ -75,6 +75,10 @@ return {
   stats3: defer(() => this.riskyCompute(), 'group', true), // rescue: true -> if the callback throws, the prop is omitted and listed in page.rescuedProps instead of failing the request
   notifications: merge(() => this.getNew()),         // client merges instead of replacing
   // merge(fn, { matchOn: 'id' | at: 'data' | prepend: true }), deepMerge(fn) for nested objects.
+  // defer(fn, { group, rescue, merge, deepMerge }) — deferred + merged ("load more").
+  permissions: once(() => this.getPermissions(user), { key: `permissions:${user?.id ?? 'guest'}`, expiresIn: 3_600_000 }), // best as a SHARED prop: the client only skips once props present on the page it is leaving; per-user key or a guest's value sticks after sign-in
+  posts: scroll(() => this.paginate(page), { metadata: (p) => ({ pageName: 'page', currentPage: p.page, previousPage: p.prev, nextPage: p.next }) }), // <InfiniteScroll>
+  // BigInt values are encoded automatically; redirects to /x#frag keep the fragment.
   // Helpers work at any depth; partial reloads accept dot paths (only: ['auth.permissions']).
 };
 ```
@@ -123,17 +127,23 @@ Register it in place of the base middleware: `consumer.apply(InertiaShareMiddlew
 ## Validation
 
 ```typescript
+// main.ts — required for per-field errors (Nest's default ValidationPipe drops the field names).
+// Needs `npm install class-validator class-transformer`, or the app fails to start.
+import { InertiaValidationPipe } from 'inertia-nestjs';
+app.useGlobalPipes(new InertiaValidationPipe({ whitelist: true }));
+// own pipe setup? new ValidationPipe({ exceptionFactory: inertiaExceptionFactory })
+
 import { InertiaValidate } from 'inertia-nestjs';
 
 @Post('/users')
 @InertiaValidate() // or @InertiaValidate('Users/Create') to redirect to a specific component
+@Redirect('/users', 302) // optional success target; without it, success redirects back (303)
 create(@Body() dto: CreateUserDto) {
-  // class-validator throws -> InertiaValidationFilter catches it, flashes errors,
-  // redirects back (302) with the errors in the next page's props.errors
+  // invalid -> InertiaValidationFilter flashes { field: message } and redirects back (303)
 }
 ```
 
-Client reads `usePage().props.errors` (or `useForm`'s `errors`) after the redirect.
+Client reads `usePage().props.errors` (or `useForm`'s `errors`) after the redirect; nested DTO fields use dot paths (`'address.city'`). On success, `@Redirect()` (or a returned `{ url }`), an `@Inertia()` page, or a response the handler sent itself wins over "redirect back".
 
 ## Flash Data
 
@@ -142,7 +152,7 @@ this.inertia.flash(res, { message: 'Saved!' }); // one-off data for the next req
 res.redirect(303, '/users');
 ```
 
-Sent as the top-level `page.flash` field — client reads `usePage().flash.message` (or `router.on('flash', …)`) on the next page. `props.flash` is also populated but deprecated. Separate mechanism from validation `errors` — same underlying `__inertia_flash` cookie, different payload key, so calling both `flash()` and a redirect-back-with-errors in the same response overwrites rather than merges (last write wins).
+Sent as the top-level `page.flash` field — client reads `usePage().flash.message` (or `router.on('flash', …)`) on the next page. `props.flash` is also populated but deprecated. Separate from validation `errors`, but both travel in the same `__inertia_flash` cookie and everything flashed in one response is merged — `flash()` twice, or `flash()` plus a redirect back with errors, keeps all of it. `this.inertia.preserveFragment(res)` before a redirect keeps the fragment of the URL the client *requested* — browsers never send fragments, so the client must request e.g. `` `/posts/1/comments${window.location.hash}` ``.
 
 ## Exception Handling
 
@@ -158,7 +168,20 @@ create() { ... }
 update() { ... }
 ```
 
-Flashes the exception's message as an error and redirects back (or to `returnPath` if given), same mechanism as validation errors — `@InertiaValidate` and `@InertiaHandleException` share the underlying interceptor/filter.
+Flashes the exception's message as an error and redirects back (or to `returnPath` if given), same mechanism as validation errors — `@InertiaValidate` and `@InertiaHandleException` share the underlying interceptor/filter. Both work on a controller class too (method-level wins) — e.g. `@UseGuards(AuthGuard) @InertiaHandleException({ codes: [401], returnPath: '/login' })` on the class sends signed-out users to /login from every route. Plain browser requests (bookmarks, new tabs) are redirected the same way; only `Accept: application/json`-only clients get the JSON error. "Redirect back" ignores a `Referer` from another site (goes to `/`).
+
+**Error pages:** unhandled errors (unknown route, crash) otherwise reach the client as JSON shown raw in its error dialog. Render your own page with the right status:
+
+```typescript
+InertiaModule.forRoot({
+  handleExceptionsUsing: (error) => {
+    if ([403, 404, 500, 503].includes(error.statusCode)) return error.render('error', { status: error.statusCode });
+    // nothing returned -> default response
+  },
+});
+```
+
+Works for Inertia visits and first (HTML) visits; shared props are included; JSON-only clients keep JSON; a throwing callback falls back to the default. Never put `error.exception`'s message into props.
 
 ## SSR
 
@@ -183,10 +206,10 @@ assertInertiaLocation(res.headers, 'https://example.com');
 ## Scaffolding a New Frontend
 
 ```bash
-npx inertia-nestjs react
+npx inertia-nestjs react   # or: npx inertia-nestjs vue
 ```
 
-Copies `resources/js/{app.tsx,ssr.tsx,pages/,tsconfig.json,vite-env.d.ts}`, `resources/css/app.css`, `views/app.hbs`, and `vite.config.mts` into the current project; auto-patches `tsconfig.build.json` (excludes `resources`/`vite.config.mts`), the root `tsconfig.json` (`@/*` alias), `package.json` scripts, and `.gitignore` (adds `/bootstrap` and `/public/build` — Vite's SSR/client build output, not source); auto-installs `@inertiajs/react`, `@inertiajs/vite`, `react`, `react-dom`, `vite`, `@vitejs/plugin-react` via the detected package manager (falls back to printing the manual commands if the install fails). Then prompts (in a real terminal only — auto-declines in CI/non-TTY) to auto-wire `src/main.ts` (Handlebars view engine + static assets) and `src/app.module.ts` (`InertiaModule.forRoot()` registration), but only when those files still match the untouched `nest new` scaffold — otherwise it prints the snippet instead of guessing an edit.
+Copies `resources/js/{app,ssr}.{tsx|ts}` (React: `.tsx`, Vue: `.ts`), `resources/js/{pages/,tsconfig.json,vite-env.d.ts}`, `resources/css/app.css`, `views/app.hbs`, and `vite.config.mts` into the current project; auto-patches `tsconfig.build.json` (excludes `resources`/`vite.config.mts`), the root `tsconfig.json` (`@/*` alias), `package.json` scripts (the SSR bundle builds to `bootstrap/ssr/ssr.mjs`), and `.gitignore` (adds `/bootstrap` and `/public/build` — Vite's SSR/client build output, not source). A tsconfig with comments is left untouched and the exact lines to add are printed. Auto-installs the framework's packages via the detected package manager — React: `@inertiajs/react`, `@inertiajs/vite`, `react`, `react-dom`, `vite`, `@vitejs/plugin-react`; Vue: `@inertiajs/vue3`, `@inertiajs/vite`, `vue`, `vite`, `@vitejs/plugin-vue`, `vue-tsc` (falls back to printing the manual commands if the install fails). Vue pages are `.vue` single-file components under `resources/js/pages/`; type-check them with `vue-tsc --noEmit -p resources/js/tsconfig.json`. Then prompts (in a real terminal only — auto-declines in CI/non-TTY) to auto-wire `src/main.ts` (Handlebars view engine + static assets) and `src/app.module.ts` (`InertiaModule.forRoot()` registration), but only when those files still match the untouched `nest new` scaffold — otherwise it prints the snippet instead of guessing an edit.
 
 Re-running the command is safe — every file/patch step skips whatever already exists.
 
