@@ -1,6 +1,6 @@
 # inertia-nestjs
 
-> A platform-agnostic Inertia.js adapter for NestJS (Express and Fastify) — inspired by inertia-laravel.
+> A platform-agnostic Inertia.js adapter for NestJS (Express, Fastify and native node:http) — inspired by inertia-laravel.
 
 [![npm version](https://img.shields.io/npm/v/inertia-nestjs.svg?style=flat-square)](https://www.npmjs.com/package/inertia-nestjs)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -9,7 +9,7 @@
 
 ## Features
 
-- 🚀 **Platform agnostic** — works with Express and Fastify (both tested in CI on NestJS 10, 11 and 12)
+- 🚀 **Platform agnostic** — works with Express and Fastify (tested in CI on NestJS 10, 11 and 12) and NestJS 12.3+ `NodeAdapter`
 - ⚡ **Inertia.js protocol compliant**
 - 🧩 **Decorator-based API** (`@Inertia()`)
 - 🪶 **Lazy, deferred, merge, and always props**
@@ -29,7 +29,7 @@
 npm install inertia-nestjs
 ```
 
-Requires **Node 20 or newer** (tested on Node 20, 22 and 24). Supports NestJS 10, 11 and 12, on Express or Fastify. NestJS 12 is published as ES modules; this package loads it through Node's `require()` of ES modules, which needs **Node 20.19+ or 22.12+**.
+Requires **Node 20 or newer** (tested on Node 20, 22 and 24). Supports NestJS 10, 11 and 12, on Express, Fastify or (NestJS 12.3+) `@nestjs/platform-node`. NestJS 12 is published as ES modules; this package loads it through Node's `require()` of ES modules, which needs **Node 20.19+ or 22.12+**.
 
 You will also need an Inertia client adapter depending on your frontend:
 
@@ -192,6 +192,34 @@ bootstrap();
 
 Requires `npm install @fastify/view @fastify/static handlebars`. On NestJS 10 (Fastify 4) use `@fastify/view@8` (the newest its Fastify adapter accepts). The same `views/app.hbs` template works on both platforms.
 
+### Native `node:http` (`@nestjs/platform-node`)
+
+NestJS 12.3+ ships `NodeAdapter`, built directly on `node:http` (the default from NestJS 13). Its responses have no `res.render()`, so the root view renders through Nest's own view engine — set one up exactly like Express:
+
+```ts
+// main.ts
+import { NestFactory } from '@nestjs/core';
+import { NodeAdapter, NestNodeApplication } from '@nestjs/platform-node';
+import { join } from 'node:path';
+import hbs from 'hbs';
+import { AppModule } from './app.module';
+
+async function bootstrap() {
+    const app = await NestFactory.create<NestNodeApplication>(AppModule, new NodeAdapter());
+
+    app.useStaticAssets(join(process.cwd(), 'public'));
+    app.setBaseViewsDir(join(process.cwd(), 'views'));
+    app.setViewEngine('hbs');
+    // Escaping `<` prevents a `</script>` inside any prop from breaking out of the tag (XSS).
+    hbs.registerHelper('json', (value) => JSON.stringify(value).replace(/</g, '\\u003c'));
+
+    await app.listen(3000);
+}
+bootstrap();
+```
+
+Requires `npm install @nestjs/platform-node hbs` and inertia-nestjs 1.7.1+. The same `views/app.hbs` template works on all three platforms.
+
 ---
 
 # Controller Usage
@@ -301,7 +329,7 @@ InertiaModule.forRoot({
 });
 ```
 
-- Works for Inertia visits and first visits (HTML, with SSR), on Express and Fastify. Shared props (auth user, app name) are included.
+- Works for Inertia visits and first visits (HTML, with SSR), on Express, Fastify and `NodeAdapter`. Shared props (auth user, app name) are included.
 - `error.exception`, `error.request` and `error.statusCode` let you decide per error. Never pass `error.exception`'s message to the page — it may contain internals.
 - Clients that ask for JSON only (`Accept: application/json`) keep the JSON error. Validation and `@InertiaHandleException` redirects are not affected.
 - If the callback itself throws, the error is logged and the default response is sent.

@@ -8,6 +8,12 @@ export interface CookieOptions {
     secure?: boolean;
 }
 
+export type ViewRenderer = (
+    res: HttpResponseLike,
+    view: string,
+    locals: Record<string, unknown>,
+) => unknown;
+
 export interface InertiaHttpAdapter {
     getHeader(req: HttpRequestLike, name: string): string | undefined;
     getRequestMethod(req: HttpRequestLike): string;
@@ -40,10 +46,16 @@ export interface InertiaHttpAdapter {
         locals: Record<string, unknown>,
     ): void;
 
+    /**
+     * Render the root view. `fallback` (Nest's own HttpAdapter.render, as
+     * @Render() uses) covers platforms whose response has no render method,
+     * such as @nestjs/platform-node.
+     */
     renderAsync(
         res: HttpResponseLike,
         view: string,
         locals: Record<string, unknown>,
+        fallback?: ViewRenderer,
     ): Promise<void>;
 
     redirect(res: HttpResponseLike, status: number, url: string): void;

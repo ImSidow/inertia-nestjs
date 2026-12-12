@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, Optional, Scope } from '@nestjs/common';
+import { HttpAdapterHost } from '@nestjs/core';
 import {
     HttpRequestLike,
     HttpResponseLike,
@@ -62,6 +63,12 @@ export class InertiaService {
         @Optional()
         @Inject(SSR_GATEWAY)
         private readonly ssrGateway?: SsrGateway,
+        /**
+         * Nest's HTTP adapter: renders the root view on platforms whose response
+         * has no render() of its own (@nestjs/platform-node), the way @Render() does.
+         */
+        @Optional()
+        private readonly httpAdapterHost?: HttpAdapterHost,
     ) {
         this.rootView = options.rootView ?? 'app';
         this.version = options.version ?? '';
@@ -273,11 +280,13 @@ export class InertiaService {
         // The first visit is HTML: it needs the status too (404/500 error pages, 422 re-renders).
         if (options.status !== undefined) inertiaHttpAdapter.setStatus(res, options.status);
 
-        await inertiaHttpAdapter.renderAsync(res, this.rootView, {
-            page,
-            ssrHead: ssrResponse?.head ?? [],
-            ssrBody: ssrResponse?.body ?? null,
-        });
+        const nestAdapter = this.httpAdapterHost?.httpAdapter;
+        await inertiaHttpAdapter.renderAsync(
+            res,
+            this.rootView,
+            { page, ssrHead: ssrResponse?.head ?? [], ssrBody: ssrResponse?.body ?? null },
+            nestAdapter ? (r, view, locals) => nestAdapter.render(r, view, locals) : undefined,
+        );
     }
 
     async render<

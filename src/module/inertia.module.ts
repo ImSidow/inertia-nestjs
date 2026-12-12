@@ -5,7 +5,7 @@ import {
     ModuleMetadata,
     Provider,
 } from '@nestjs/common';
-import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, Reflector } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, HttpAdapterHost, Reflector } from '@nestjs/core';
 import { InertiaModuleOptions } from '../common/inertia.interfaces';
 import { InertiaInterceptor } from '../interceptors/inertia.interceptor';
 import { InertiaComponentInterceptor } from '../interceptors/inertia-component.interceptor';
@@ -55,10 +55,15 @@ export class InertiaModule {
                 provide: InertiaService,
                 useFactory: (
                     opts: InertiaModuleOptions,
+                    httpAdapterHost: HttpAdapterHost | undefined,
                     gateway?: SsrGateway,
-                ) => new InertiaService(opts, gateway),
+                ) => new InertiaService(opts, gateway, httpAdapterHost),
                 inject: [
                     INERTIA_MODULE_OPTIONS,
+                    // Optional: if an app ends up with two copies of @nestjs/core, it
+                    // still starts; it only loses the render fallback for platforms
+                    // without res.render (@nestjs/platform-node).
+                    { token: HttpAdapterHost, optional: true },
                     ...(ssrProvider ? [SSR_GATEWAY] : []),
                 ],
             },
@@ -152,8 +157,9 @@ export class InertiaModule {
                 useFactory: (
                     opts: InertiaModuleOptions,
                     gateway: SsrGateway | null,
-                ) => new InertiaService(opts, gateway ?? undefined),
-                inject: [INERTIA_MODULE_OPTIONS, SSR_GATEWAY],
+                    httpAdapterHost: HttpAdapterHost | undefined,
+                ) => new InertiaService(opts, gateway ?? undefined, httpAdapterHost),
+                inject: [INERTIA_MODULE_OPTIONS, SSR_GATEWAY, { token: HttpAdapterHost, optional: true }],
             },
             {
                 provide: InertiaInterceptor,

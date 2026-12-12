@@ -2,8 +2,6 @@
  * handleExceptionsUsing (error pages) and same-origin "redirect back", on
  * every platform.
  */
-import * as fs from 'node:fs';
-import * as path from 'node:path';
 import {
     BadRequestException,
     Controller,
@@ -17,16 +15,10 @@ import {
     NestModule,
     Post,
 } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
-import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import type { NestExpressApplication } from '@nestjs/platform-express';
-import Handlebars from 'handlebars';
 import request from 'supertest';
+import { createPlatformApp, PLATFORMS } from './support/platform-app';
 import { always, HandleInertiaRequests, Inertia, InertiaModule, InertiaValidate, lazy } from '../src';
-
-const VIEWS = path.join(__dirname, 'fixtures', 'views');
-Handlebars.registerHelper('json', (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c'));
 
 @Injectable()
 class AppInertiaRequests extends HandleInertiaRequests {
@@ -106,35 +98,16 @@ class AppModule implements NestModule {
     }
 }
 
-async function createApp(platform: 'express' | 'fastify'): Promise<INestApplication> {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    if (platform === 'express') {
-        const app = moduleRef.createNestApplication<NestExpressApplication>();
-        app.engine('hbs', (file: string, data: object, cb: (e: unknown, html?: string) => void) =>
-            cb(null, Handlebars.compile(fs.readFileSync(file, 'utf8'))(data)),
-        );
-        app.setBaseViewsDir(VIEWS);
-        app.setViewEngine('hbs');
-        await app.init();
-        return app;
-    }
-    const app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
-    app.setViewEngine({ engine: { handlebars: Handlebars }, templates: VIEWS, viewExt: 'hbs' } as never);
-    await app.init();
-    await app.getHttpAdapter().getInstance().ready();
-    return app;
-}
-
 const inertia = { 'X-Inertia': 'true', 'X-Inertia-Version': '1' };
 const pageFromHtml = (html: string) => JSON.parse(/data-page="app">(.*?)<\/script>/s.exec(html)![1]);
 
-describe.each(['express', 'fastify'] as const)('error pages and redirect back on %s', (platform) => {
+describe.each(PLATFORMS)('error pages and redirect back on %s', (platform) => {
     let app: INestApplication;
     const http = () => request(app.getHttpServer());
 
     beforeAll(async () => {
         vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
-        app = await createApp(platform);
+        app = await createPlatformApp(AppModule, platform, { views: true });
     });
     afterAll(async () => {
         vi.restoreAllMocks();

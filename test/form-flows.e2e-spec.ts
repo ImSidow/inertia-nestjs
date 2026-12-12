@@ -17,12 +17,11 @@ import {
     UnauthorizedException,
     UseGuards,
 } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
-import { FastifyAdapter } from '@nestjs/platform-fastify';
 import { Type } from 'class-transformer';
 import { IsNotEmpty, MinLength, ValidateNested } from 'class-validator';
 import request from 'supertest';
+import { createPlatformApp, PLATFORMS } from './support/platform-app';
 import {
     HandleInertiaRequests,
     Inertia,
@@ -114,29 +113,17 @@ class AppModule implements NestModule {
     }
 }
 
-async function createApp(platform: 'express' | 'fastify'): Promise<INestApplication> {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    const app =
-        platform === 'fastify'
-            ? moduleRef.createNestApplication(new FastifyAdapter())
-            : moduleRef.createNestApplication();
-    app.useGlobalPipes(new InertiaValidationPipe());
-    await app.init();
-    await (app.getHttpAdapter().getInstance() as { ready?: () => Promise<unknown> }).ready?.();
-    return app;
-}
-
 const inertia = { 'X-Inertia': 'true', 'X-Inertia-Version': '1' };
 const cookies = (res: request.Response) =>
     ([] as string[]).concat(res.headers['set-cookie'] ?? []).map((c) => c.split(';')[0]).join('; ');
 const valid = { name: 'Widget', address: { city: 'Mogadishu' } };
 
-describe.each(['express', 'fastify'] as const)('form and guard flows on %s', (platform) => {
+describe.each(PLATFORMS)('form and guard flows on %s', (platform) => {
     let app: INestApplication;
     const http = () => request(app.getHttpServer());
 
     beforeAll(async () => {
-        app = await createApp(platform);
+        app = await createPlatformApp(AppModule, platform, { setup: (a) => a.useGlobalPipes(new InertiaValidationPipe()) });
     });
     afterAll(() => app.close());
 

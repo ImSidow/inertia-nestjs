@@ -5,7 +5,7 @@ description: NestJS + Inertia.js adapter usage. Use when wiring InertiaModule, r
 
 # inertia-nestjs
 
-Platform-agnostic NestJS adapter for Inertia.js (Express and Fastify).
+Platform-agnostic NestJS adapter for Inertia.js (Express, Fastify, and NestJS 12.3+ `NodeAdapter` from `@nestjs/platform-node`; on NodeAdapter the root view renders through `app.setViewEngine`).
 
 ## Module Setup
 
