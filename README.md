@@ -29,7 +29,7 @@
 npm install inertia-nestjs
 ```
 
-Supports NestJS 10, 11 and 12. NestJS 12 is published as ES modules; this package loads it through Node's `require()` of ES modules, which needs **Node 20.19+ or 22.12+**.
+Requires **Node 20 or newer** (tested on Node 20, 22 and 24). Supports NestJS 10, 11 and 12, on Express or Fastify. NestJS 12 is published as ES modules; this package loads it through Node's `require()` of ES modules, which needs **Node 20.19+ or 22.12+**.
 
 You will also need an Inertia client adapter depending on your frontend:
 
@@ -233,7 +233,7 @@ export class UsersController {
 
 Catches `class-validator` errors, flashes them, and redirects back — the client reads them from `usePage().props.errors` (or `useForm`'s `errors`) after the redirect.
 
-Register `InertiaValidationPipe` (a `ValidationPipe` with field-keyed errors) so each error lands next to its input. Nest's default `ValidationPipe` keeps only the messages, not which field they belong to.
+Register `InertiaValidationPipe` (a `ValidationPipe` with field-keyed errors) so each error lands next to its input. Nest's default `ValidationPipe` keeps only the messages, not which field they belong to. Like any `ValidationPipe`, it needs `npm install class-validator class-transformer` — without them the app refuses to start.
 
 ```ts
 // main.ts

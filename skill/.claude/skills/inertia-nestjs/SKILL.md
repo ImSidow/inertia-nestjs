@@ -127,7 +127,8 @@ Register it in place of the base middleware: `consumer.apply(InertiaShareMiddlew
 ## Validation
 
 ```typescript
-// main.ts — required for per-field errors (Nest's default ValidationPipe drops the field names)
+// main.ts — required for per-field errors (Nest's default ValidationPipe drops the field names).
+// Needs `npm install class-validator class-transformer`, or the app fails to start.
 import { InertiaValidationPipe } from 'inertia-nestjs';
 app.useGlobalPipes(new InertiaValidationPipe({ whitelist: true }));
 // own pipe setup? new ValidationPipe({ exceptionFactory: inertiaExceptionFactory })

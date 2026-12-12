@@ -181,7 +181,7 @@ export const inertiaHttpAdapter: InertiaHttpAdapter = {
             await new Promise<void>((resolve, reject) => {
                 res.app!.render!(view, locals, (err, html) => {
                     if (err) {
-                        console.error('APP.RENDER ERROR:', err);
+                        // Logged once by InertiaValidationFilter, which receives it.
                         reject(err);
                         return;
                     }
