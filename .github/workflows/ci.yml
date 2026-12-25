@@ -51,16 +51,24 @@ jobs:
             - name: Use npm 11
               run: npm install -g npm@11 && node -v && npm -v
 
-            # Pin the matrix versions first, then install once.
+            # Pin the matrix versions first, then install once. The native
+            # node:http adapter (@nestjs/platform-node) needs NestJS 12.3+: the
+            # older jobs drop it and the cross-platform tests skip it there.
             - name: Pin NestJS ${{ matrix.nestjs }}
-              run: >-
-                  npm pkg set
-                  devDependencies.@nestjs/common=^${{ matrix.nestjs }}
-                  devDependencies.@nestjs/core=^${{ matrix.nestjs }}
-                  devDependencies.@nestjs/platform-express=^${{ matrix.nestjs }}
-                  devDependencies.@nestjs/platform-fastify=^${{ matrix.nestjs }}
-                  devDependencies.@nestjs/testing=^${{ matrix.nestjs }}
-                  devDependencies.@fastify/view=^${{ matrix.fastify-view }}
+              run: |
+                  npm pkg set \
+                    devDependencies.@nestjs/common=^${{ matrix.nestjs }} \
+                    devDependencies.@nestjs/core=^${{ matrix.nestjs }} \
+                    devDependencies.@nestjs/platform-express=^${{ matrix.nestjs }} \
+                    devDependencies.@nestjs/platform-fastify=^${{ matrix.nestjs }} \
+                    devDependencies.@nestjs/testing=^${{ matrix.nestjs }} \
+                    devDependencies.@fastify/view=^${{ matrix.fastify-view }}
+                  if [ "${{ matrix.nestjs }}" -ge 12 ]; then
+                    npm pkg set devDependencies.@nestjs/platform-node=^12.3.0 \
+                      devDependencies.@nestjs/common=^12.3.0 devDependencies.@nestjs/core=^12.3.0
+                  else
+                    npm pkg delete devDependencies.@nestjs/platform-node
+                  fi
 
             - name: Install dependencies
               run: npm install

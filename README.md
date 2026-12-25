@@ -1,79 +1,99 @@
 # inertia-nestjs
 
-> A platform-agnostic Inertia.js adapter for NestJS (Express and Fastify) — inspired by inertia-laravel.
+**The Inertia.js adapter for NestJS.** Build React or Vue single-page apps on top of your NestJS controllers, with no REST or GraphQL API and no client-side router.
 
-[![npm version](https://img.shields.io/npm/v/inertia-nestjs.svg?style=flat-square)](https://www.npmjs.com/package/inertia-nestjs)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![npm version](https://img.shields.io/npm/v/inertia-nestjs.svg)](https://www.npmjs.com/package/inertia-nestjs)
+[![npm downloads](https://img.shields.io/npm/dm/inertia-nestjs.svg)](https://www.npmjs.com/package/inertia-nestjs)
+[![CI](https://github.com/ImSidow/inertia-nestjs/actions/workflows/ci.yml/badge.svg)](https://github.com/ImSidow/inertia-nestjs/actions/workflows/ci.yml)
+[![Inertia.js v3](https://img.shields.io/badge/Inertia.js-v3-9553e9.svg)](https://inertiajs.com)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
----
+```ts
+@Get('users')
+@Inertia('Users/Index')
+async index() {
+    return { users: await this.users.findAll() };
+}
+```
 
-## Features
+Your controller returns props, and `inertia-nestjs` hands them to a React or Vue page component, `resources/js/pages/Users/Index.tsx` here. Links and forms navigate without full page reloads, while routing, auth, validation and data loading stay on the server, where NestJS already handles them well.
 
-- 🚀 **Platform agnostic** — works with Express and Fastify (both tested in CI on NestJS 10, 11 and 12)
-- ⚡ **Inertia.js protocol compliant**
-- 🧩 **Decorator-based API** (`@Inertia()`)
-- 🪶 **Lazy, deferred, merge, and always props**
-- 🔁 **Partial reload support**
-- 🔐 **History encryption**
-- 🌐 **Optional Server‑Side Rendering (SSR)**
-- ✅ **Validation error flashing and exception handling** (`@InertiaValidate()`, `@InertiaHandleException()`)
-- 🧪 **Testing utilities**
-- ⚙️ **CLI scaffolding** (`npx inertia-nestjs react` or `npx inertia-nestjs vue`)
-- 📦 **Inspired by `inertia-laravel`**
+## Why inertia-nestjs
 
----
+- **Implements the Inertia v3 protocol**: partial reloads, deferred, lazy, merge, once and infinite-scroll props, flash data, history encryption, asset versioning and URL fragments in redirects.
+- **Runs on every NestJS platform**: Express, Fastify and the native `node:http` `NodeAdapter` (NestJS 12.3+), on NestJS 10, 11 and 12.
+- **Server-side rendering** with automatic fallback to client rendering when the SSR server is down, slow or excluded for a route.
+- **Validation that feels like Laravel**: `class-validator` errors are flashed and shown next to each field after a redirect back, with no extra code in your handlers.
+- **Error pages**: render your own 404 and 500 page components instead of raw JSON.
+- **One-command setup**: `npx inertia-nestjs react` or `npx inertia-nestjs vue` scaffolds Vite, SSR and the root template.
+- **Testing helpers** to assert Inertia responses in your e2e tests.
 
-# Installation
+The design follows [inertia-laravel](https://github.com/inertiajs/inertia-laravel), the official adapter, so the Inertia docs apply almost word for word. Every release runs the full test suite on Node 20, 22 and 24 against NestJS 10, 11 and 12. Before release, it is also checked in real React and Vue apps on Express, Fastify and `NodeAdapter`, in Chromium, Firefox and WebKit.
+
+## Contents
+
+- [Installation](#installation)
+- [Quick start](#quick-start)
+- [Root template](#root-template)
+- [Bootstrapping `main.ts`](#bootstrapping-maints) (Express, Fastify, `NodeAdapter`)
+- [Rendering pages](#rendering-pages)
+- [Shared data](#shared-data)
+- [Validation and errors](#validation-and-errors)
+- [Props: lazy, always, deferred, merge, once, scroll](#props)
+- [Partial reloads and nested props](#partial-reloads-and-nested-props)
+- [Redirects, flash data and history](#redirects-flash-data-and-history)
+- [Server-side rendering](#server-side-rendering-ssr)
+- [Testing](#testing)
+- [API reference](#api-reference)
+
+## Installation
 
 ```bash
 npm install inertia-nestjs
 ```
 
-Requires **Node 20 or newer** (tested on Node 20, 22 and 24). Supports NestJS 10, 11 and 12, on Express or Fastify. NestJS 12 is published as ES modules; this package loads it through Node's `require()` of ES modules, which needs **Node 20.19+ or 22.12+**.
-
-You will also need an Inertia client adapter depending on your frontend:
+Then add the Inertia client for your frontend:
 
 ```bash
-npm install @inertiajs/react
-# or
-npm install @inertiajs/vue3
+npm install @inertiajs/react   # React
+npm install @inertiajs/vue3    # Vue 3
 ```
 
----
+**Requirements:** Node 20 or newer, and NestJS 10, 11 or 12 on Express, Fastify or `@nestjs/platform-node` (NestJS 12.3+). NestJS 12 ships as ES modules, which this package loads through Node's `require()` of ES modules, so NestJS 12 needs Node 20.19+ or 22.12+. Use the Inertia v3 client.
 
-# Scaffolding
+### Scaffold the frontend
 
-Three CLI commands are available once the package is installed:
+In an existing NestJS project, one command sets up the frontend:
 
 ```bash
-npx inertia-nestjs react   # React + Vite frontend
-npx inertia-nestjs vue     # Vue 3 + Vite frontend
+npx inertia-nestjs react   # React + Vite
+npx inertia-nestjs vue     # Vue 3 + Vite
 ```
 
-Scaffolds the frontend into the current NestJS project: the client and SSR entries, `vite.config.mts`, `views/app.hbs`, the build scripts (`build:ssr`, `serve:ssr`, `dev:client`), and the framework's packages. A `tsconfig.json` that contains comments is never rewritten (that would delete them); the CLI prints the lines to add instead.
+It adds:
+- the client and SSR entry files;
+- `vite.config.mts` and the root template `views/app.hbs`;
+- the `build:ssr`, `serve:ssr` and `dev:client` scripts;
+- the framework's packages.
 
-```bash
-npx inertia-nestjs skill
-```
+It never rewrites a `tsconfig.json` that contains comments, since that would delete them; instead it prints the lines to add.
 
-Installs a Claude Code skill (`.claude/skills/inertia-nestjs/SKILL.md`) documenting this adapter's API and common gotchas, for AI coding assistants working in your project.
+`npx inertia-nestjs skill` installs a [Claude Code](https://claude.com/claude-code) skill (`.claude/skills/inertia-nestjs/SKILL.md`), so AI coding assistants in your project know this adapter's API and its common pitfalls.
 
----
+## Quick start
 
-# Quick Start
-
-## 1. Register the module
+Register the module and the middleware:
 
 ```ts
 // app.module.ts
-import { Module, NestModule, MiddlewareConsumer } from '@nestjs/common';
-import { InertiaModule, HandleInertiaRequests } from 'inertia-nestjs';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { HandleInertiaRequests, InertiaModule } from 'inertia-nestjs';
 
 @Module({
     imports: [
         InertiaModule.forRoot({
-            rootView: 'app', // template rendered on first page load
-            version: '1.0.0', // asset version for cache-busting
+            rootView: 'app',   // the template rendered on the first visit
+            version: '1.0.0',  // asset version; a change forces a full reload
         }),
     ],
 })
@@ -84,29 +104,40 @@ export class AppModule implements NestModule {
 }
 ```
 
----
+Then return props from a controller with `@Inertia()`:
 
-# Root Template
+```ts
+import { Controller, Get } from '@nestjs/common';
+import { Inertia } from 'inertia-nestjs';
 
-Inertia requires a root HTML template that embeds the serialized page object.
+@Controller()
+export class DashboardController {
+    @Get()
+    @Inertia('Dashboard')
+    index() {
+        return { greeting: 'Hello from NestJS' };
+    }
+}
+```
 
-### Handlebars (`views/app.hbs`)
+On the first visit, the browser gets the full HTML page. After that, every link click returns only JSON for the next page.
 
-```html
+## Root template
+
+The first visit renders a root template that loads your built frontend and embeds the page data.
+
+```hbs
+<!-- views/app.hbs -->
 <!DOCTYPE html>
 <html>
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-
         <title>My App</title>
-
         <link rel="stylesheet" href="/build/app.css" />
         <script type="module" src="/build/app.js" defer></script>
-
         {{#each ssrHead}} {{{this}}} {{/each}}
     </head>
-
     <body>
         {{#if ssrBody}}
         {{{ssrBody}}}
@@ -118,27 +149,26 @@ Inertia requires a root HTML template that embeds the serialized page object.
 </html>
 ```
 
-> The client reads the page object from a `<script type="application/json" data-page="app">` tag, **not** a `data-page` attribute on the `#app` div — that older pattern doesn't get picked up by `@inertiajs/core` and the page never hydrates.
+Three details matter here:
 
-> With SSR, output `ssrBody` **as-is** — the v3 SSR server already includes the page `<script>` and the `<div id="app" data-server-rendered>` root. Wrapping it in another `#app` div (or adding a second page script) makes the client mount on the wrong element and re-render from scratch instead of hydrating. Templates scaffolded before 1.6.0 have this bug; update `views/app.hbs` to match the one above.
+- **Escape `<` in the page JSON.** The `json` helper (see the next section) replaces `<` with `\u003c`. A plain `JSON.stringify(page)` lets any prop containing `</script>`, such as a user's display name, break out of the tag and run script.
+- **Use the `<script data-page="app">` tag.** The v3 client reads the page from there. The older `data-page` attribute on the `#app` div isn't picked up, and the page never mounts.
+- **Output `ssrBody` as is.** The v3 SSR server already includes the page script and the `#app` root. Wrapping it in another `#app` div makes React and Vue re-render from scratch instead of hydrating. Templates scaffolded before 1.6.0 have this problem; update them to match the one above.
 
-### EJS (`views/app.ejs`)
+With EJS, the body is the same:
 
-```html
+```ejs
 <script type="application/json" data-page="app"><%- JSON.stringify(page).replace(/</g, '\\u003c') %></script>
 <div id="app"></div>
 ```
 
-> **Always escape `<` in the page JSON.** A plain `JSON.stringify(page)` lets any prop containing `</script>` (e.g. a user's display name) break out of the tag and run script — an XSS hole. Replacing `<` with `\u003c` keeps the JSON valid and the tag closed.
+## Bootstrapping `main.ts`
 
----
+Serve the built frontend and register the view engine. Pick your platform:
 
-## Wiring `main.ts`
-
-The Handlebars view engine and the built frontend's static assets need to be wired up in your bootstrap file:
+### Express
 
 ```ts
-// main.ts
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { join } from 'node:path';
@@ -151,7 +181,6 @@ async function bootstrap() {
     app.useStaticAssets(join(process.cwd(), 'public'));
     app.setBaseViewsDir(join(process.cwd(), 'views'));
     app.setViewEngine('hbs');
-    // Escaping `<` prevents a `</script>` inside any prop from breaking out of the tag (XSS).
     hbs.registerHelper('json', (value) => JSON.stringify(value).replace(/</g, '\\u003c'));
 
     await app.listen(3000);
@@ -159,14 +188,13 @@ async function bootstrap() {
 bootstrap();
 ```
 
-Requires `npm install hbs @types/hbs`. Skipping `useStaticAssets` is a common mistake — without it, the built client bundle 404s and the page stays blank even though the server-rendered HTML looks correct.
+Install `hbs` and `@types/hbs`. If you forget `useStaticAssets`, the client bundle returns 404 and the page stays blank, even though the HTML looks right.
 
 ### Fastify
 
-On Fastify, views render through [`@fastify/view`](https://github.com/fastify/point-of-view) and static files through `@fastify/static`:
+Views render through [`@fastify/view`](https://github.com/fastify/point-of-view), and static files are served by `@fastify/static`:
 
 ```ts
-// main.ts
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
 import { join } from 'node:path';
@@ -177,7 +205,6 @@ async function bootstrap() {
     const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter());
 
     app.useStaticAssets({ root: join(process.cwd(), 'public') });
-    // Escaping `<` prevents a `</script>` inside any prop from breaking out of the tag (XSS).
     Handlebars.registerHelper('json', (value) => JSON.stringify(value).replace(/</g, '\\u003c'));
     app.setViewEngine({
         engine: { handlebars: Handlebars },
@@ -190,18 +217,41 @@ async function bootstrap() {
 bootstrap();
 ```
 
-Requires `npm install @fastify/view @fastify/static handlebars`. On NestJS 10 (Fastify 4) use `@fastify/view@8` (the newest its Fastify adapter accepts). The same `views/app.hbs` template works on both platforms.
+Install `@fastify/view`, `@fastify/static` and `handlebars`. On NestJS 10 (Fastify 4), use `@fastify/view@8`, the newest version its Fastify adapter accepts.
 
----
+### Native `node:http` (`NodeAdapter`)
 
-# Controller Usage
+NestJS 12.3+ ships `@nestjs/platform-node`, built directly on `node:http`; it becomes the default in NestJS 13. Set it up like Express. The root view renders through Nest's own view engine, so this needs inertia-nestjs 1.7.1 or later.
 
-## Using the `@Inertia()` decorator
+```ts
+import { NestFactory } from '@nestjs/core';
+import { NestNodeApplication, NodeAdapter } from '@nestjs/platform-node';
+import { join } from 'node:path';
+import hbs from 'hbs';
+import { AppModule } from './app.module';
+
+async function bootstrap() {
+    const app = await NestFactory.create<NestNodeApplication>(AppModule, new NodeAdapter());
+
+    app.useStaticAssets(join(process.cwd(), 'public'));
+    app.setBaseViewsDir(join(process.cwd(), 'views'));
+    app.setViewEngine('hbs');
+    hbs.registerHelper('json', (value) => JSON.stringify(value).replace(/</g, '\\u003c'));
+
+    await app.listen(3000);
+}
+bootstrap();
+```
+
+The same `views/app.hbs` works on all three platforms.
+
+## Rendering pages
+
+### With the `@Inertia()` decorator
 
 ```ts
 import { Controller, Get, Param } from '@nestjs/common';
 import { Inertia } from 'inertia-nestjs';
-import { UsersService } from './users.service';
 
 @Controller('users')
 export class UsersController {
@@ -210,56 +260,116 @@ export class UsersController {
     @Get()
     @Inertia('Users/Index')
     async index() {
-        return {
-            users: await this.users.findAll(),
-        };
+        return { users: await this.users.findAll() };
     }
 
     @Get(':id')
-    @Inertia('Users/Show')
+    @Inertia('Users/Show', { encryptHistory: true })
     async show(@Param('id') id: string) {
+        return { user: await this.users.findOne(id) };
+    }
+}
+```
+
+The decorator also takes `{ ssr: false }` to skip server rendering for one route.
+
+### With `InertiaService`
+
+For full control, inject the service and render yourself:
+
+```ts
+import { Controller, Get, Req, Res } from '@nestjs/common';
+import { InertiaService } from 'inertia-nestjs';
+import type { Request, Response } from 'express';
+
+@Controller('dashboard')
+export class DashboardController {
+    constructor(private readonly inertia: InertiaService) {}
+
+    @Get()
+    async index(@Req() req: Request, @Res() res: Response) {
+        return this.inertia.render(req, res, 'Dashboard', {
+            props: { stats: await this.getStats() },
+            encryptHistory: true,
+        });
+    }
+}
+```
+
+## Shared data
+
+Shared props reach every page. Use them for the signed-in user, the app name, notification counts and similar data.
+
+Static values can go straight into the module options:
+
+```ts
+InertiaModule.forRoot({
+    sharedProps: { appName: 'My App' },
+});
+```
+
+For data that depends on the request, extend `HandleInertiaRequests` and register your class instead of the base one:
+
+```ts
+import { Injectable } from '@nestjs/common';
+import { HandleInertiaRequests, HttpRequestLike } from 'inertia-nestjs';
+
+@Injectable()
+export class AppInertiaRequests extends HandleInertiaRequests {
+    async share(req: HttpRequestLike) {
+        const user = (req as any).user;
         return {
-            user: await this.users.findOne(id),
+            ...(await super.share(req)),
+            auth: { user: user ? { id: user.id, name: user.name } : null },
         };
     }
 }
 ```
 
----
+```ts
+consumer.apply(AppInertiaRequests).forRoutes('*');
+```
 
-# Validation & Exception Handling
+Two things to watch for:
 
-## `@InertiaValidate()`
+- **Middleware runs before guards.** If your auth sets `req.user` in a guard, it's still empty when `share()` runs. Either set the user in middleware, or look up the session directly in `share()`, for example with `auth.api.getSession()`.
+- **Pass `req` to `InertiaService.share(key, value, req)`** when you call it from a controller or service. The service is a singleton, so without `req` the value would leak into other users' responses.
 
-Catches `class-validator` errors, flashes them, and redirects back — the client reads them from `usePage().props.errors` (or `useForm`'s `errors`) after the redirect.
+## Validation and errors
 
-Register `InertiaValidationPipe` (a `ValidationPipe` with field-keyed errors) so each error lands next to its input. Nest's default `ValidationPipe` keeps only the messages, not which field they belong to. Like any `ValidationPipe`, it needs `npm install class-validator class-transformer` — without them the app refuses to start.
+### Form validation with `@InertiaValidate()`
+
+Register `InertiaValidationPipe`. It's a `ValidationPipe` that keeps each error's field name, so the error shows up next to its input. Like any `ValidationPipe`, it needs `class-validator` and `class-transformer` installed.
 
 ```ts
 // main.ts
 import { InertiaValidationPipe } from 'inertia-nestjs';
 
-app.useGlobalPipes(new InertiaValidationPipe({ whitelist: true })); // takes the usual ValidationPipe options
+app.useGlobalPipes(new InertiaValidationPipe({ whitelist: true }));
 ```
 
-Errors arrive as `{ email: 'Enter a valid email address.' }`; nested DTOs use dot paths (`'address.city'`). Already have your own pipe setup? Pass `exceptionFactory: inertiaExceptionFactory` to it instead.
+Then mark the routes that handle forms:
 
 ```ts
 import { InertiaValidate } from 'inertia-nestjs';
 
 @Post('users')
-@InertiaValidate() // or @InertiaValidate('Users/Create') to redirect to a specific component instead of back
-@Redirect('/users', 302) // optional: where to go on success
+@InertiaValidate()
+@Redirect('/users', 303) // where to go on success
 async create(@Body() dto: CreateUserDto) {
     await this.users.create(dto);
 }
 ```
 
-On success, a handler that uses `@Redirect()` (including a returned `{ url }`), renders an `@Inertia()` page, or sends its own response keeps control. Otherwise it redirects back to the previous page with `303`.
+When validation fails, the errors are flashed and the user is sent back to the form. The client reads them from `useForm().errors` or `usePage().props.errors`, in the shape `{ email: 'Enter a valid email address.' }`. Nested DTOs use dot paths such as `'address.city'`.
 
-## `@InertiaHandleException()`
+- `@InertiaValidate('Users/Create')` re-renders a specific component instead of redirecting back.
+- On success, a handler that redirects, renders a page or sends its own response stays in control. Otherwise, the user is redirected back with `303`.
+- If you already have a configured pipe, pass `exceptionFactory: inertiaExceptionFactory` to it instead of switching pipes.
 
-Catches HTTP exceptions thrown in the handler, flashes the message as an error, and redirects back (or to `returnPath` if given). Shares the same underlying mechanism as `@InertiaValidate()`.
+### Handled exceptions with `@InertiaHandleException()`
+
+This catches HTTP exceptions, including ones thrown by guards, flashes the message as an error, and redirects back (or to `returnPath`):
 
 ```ts
 import { InertiaHandleException } from 'inertia-nestjs';
@@ -271,267 +381,127 @@ async update(@Param('id') id: string) {
 }
 ```
 
-Omit `codes` to catch all HTTP exceptions thrown in that handler.
-
-This also catches exceptions thrown by `@UseGuards()` — e.g. an auth guard rejecting the request — not just ones thrown in the handler body itself. Both decorators also work on a whole controller; a decorator on the method wins:
+Leave out `codes` to catch every HTTP exception. Both decorators also work on a whole controller, and a decorator on the method wins:
 
 ```ts
 @Controller('settings')
 @UseGuards(AuthGuard)
-@InertiaHandleException({ codes: [401], returnPath: '/login' }) // every route: signed-out users go to /login
+@InertiaHandleException({ codes: [401], returnPath: '/login' }) // signed-out users go to /login
 export class SettingsController {}
 ```
 
-Plain browser requests (a bookmark, a new tab, a form without JavaScript) are redirected the same way as Inertia visits, with the errors flashed. Clients that ask for JSON only (`Accept: application/json`) still get the JSON error.
+Plain browser requests (a bookmark, a new tab, a form without JavaScript) are redirected the same way. Clients that send `Accept: application/json` still get the JSON error. "Redirect back" only goes to pages on your own site: a `Referer` from another origin sends the user to `/` instead.
 
-"Redirect back" only ever goes to a page on your own site: a `Referer` from another site (or a protocol-relative `//host` one) is ignored and the redirect goes to `/`.
+### Error pages
 
-## Error pages
-
-Without this, errors nobody handled (an unknown route, a crash) reach the client as JSON, which it shows raw in its error dialog. `handleExceptionsUsing` renders a page of yours instead, with the error's status code:
+Errors that nothing else handled, such as an unknown route or a crash, normally reach the client as JSON, which it shows in a raw error dialog. With `handleExceptionsUsing`, they render one of your page components instead:
 
 ```ts
 InertiaModule.forRoot({
     handleExceptionsUsing: (error) => {
         if ([403, 404, 500, 503].includes(error.statusCode)) {
-            return error.render('error', { status: error.statusCode });
+            return error.render('Error', { status: error.statusCode });
         }
-        // return nothing to keep the default response (e.g. for 418)
+        // Return nothing to keep the default response.
     },
 });
 ```
 
-- Works for Inertia visits and first visits (HTML, with SSR), on Express and Fastify. Shared props (auth user, app name) are included.
-- `error.exception`, `error.request` and `error.statusCode` let you decide per error. Never pass `error.exception`'s message to the page — it may contain internals.
-- Clients that ask for JSON only (`Accept: application/json`) keep the JSON error. Validation and `@InertiaHandleException` redirects are not affected.
-- If the callback itself throws, the error is logged and the default response is sent.
+The page gets the real status code, works on first visits (with SSR) and during navigation, and includes your shared props. Use `error.exception` and `error.request` to decide what to show, but never pass the exception's message to the page, because it can contain internal details. If the callback throws, the error is logged and the default response is sent. This mirrors inertia-laravel's `Inertia::handleExceptionsUsing()`.
 
-Equivalent to inertia-laravel's `Inertia::handleExceptionsUsing()`.
+## Props
 
----
+The prop helpers control when a value is computed and how the client combines it with what it already has.
 
-# Rendering Manually with `InertiaService`
+### Lazy props
 
-You may render pages manually if you need full control.
-
-```ts
-import { Controller, Get, Req, Res } from '@nestjs/common';
-import { InertiaService } from 'inertia-nestjs';
-import { Request, Response } from 'express';
-
-@Controller('dashboard')
-export class DashboardController {
-    constructor(private readonly inertia: InertiaService) {}
-
-    @Get()
-    async index(@Req() req: Request, @Res() res: Response) {
-        return this.inertia.render(req, res, 'Dashboard', {
-            props: {
-                stats: await this.getStats(),
-            },
-            encryptHistory: true,
-        });
-    }
-}
-```
-
----
-
-# Sharing Props
-
-Share data with **all Inertia pages** (for example auth user or flash messages).
-
-## Option A — in `InertiaModule.forRoot()`
-
-```ts
-InertiaModule.forRoot({
-    sharedProps: {
-        appName: 'My App',
-    },
-});
-```
-
----
-
-## Option B — extend `HandleInertiaRequests`
-
-Recommended for **per-request data**.
-
-```ts
-import { Injectable } from '@nestjs/common';
-import { HandleInertiaRequests, InertiaService } from 'inertia-nestjs';
-import { Request } from 'express';
-
-@Injectable()
-export class CustomInertiaMiddleware extends HandleInertiaRequests {
-    constructor(inertia: InertiaService) {
-        super(inertia);
-    }
-
-    async share(req: Request) {
-        return {
-            ...(await super.share(req)),
-
-            auth: {
-                user: (req as any).user
-                    ? {
-                          id: (req as any).user.id,
-                          name: (req as any).user.name,
-                      }
-                    : null,
-            },
-
-            flash: {
-                message: (req.session as any)?.flash,
-            },
-        };
-    }
-}
-```
-
-Register it:
-
-```ts
-consumer.apply(CustomInertiaMiddleware).forRoutes('*');
-```
-
-**Gotcha — middleware runs before guards.** `HandleInertiaRequests` is Nest middleware, which always executes before guards in Nest's request pipeline. If your auth sets `req.user` via a Guard (not earlier middleware), it won't be populated yet when `share(req)` runs above. Either populate `req.user` via middleware instead of a guard, or have your `share()` override call your auth library's session lookup directly (e.g. `auth.api.getSession()`) instead of reading `req.user`.
-
-**`InertiaService.share(key, value, req)`** — pass `req` when calling this directly in a controller/service. `InertiaService` is a singleton; without `req`, the value is written globally onto the singleton's own state and can leak into other concurrent requests' responses. The middleware pattern above already passes `req` internally, so extending `HandleInertiaRequests` (as shown) is unaffected — this only matters if you call `.share()` yourself outside of that pattern.
-
----
-
-# Lazy Props
-
-Lazy props are evaluated **only when explicitly requested during partial reloads**.
+Lazy props are only computed when a partial reload asks for them by name:
 
 ```ts
 import { lazy } from 'inertia-nestjs';
 
-@Get()
-@Inertia('Users/Index')
-async index() {
-  return {
+return {
     users: await this.users.findAll(),
     permissions: lazy(() => this.getPermissions()),
-  };
-}
+};
 ```
 
----
+### Always props
 
-# Always Props
-
-Always props are included on **every request**, even if not requested.
+Always props are included in every response, even partial reloads that didn't ask for them:
 
 ```ts
 import { always } from 'inertia-nestjs';
 
-return {
-    auth: always(() => ({ user: req.user })),
-};
+return { auth: always(() => ({ user: req.user })) };
 ```
 
----
+### Deferred props
 
-# Deferred Props
-
-Deferred props are sent **after the initial page render**.
+Deferred props load right after the page has rendered, so slow queries don't delay the first paint:
 
 ```ts
 import { defer } from 'inertia-nestjs';
 
-@Get()
-@Inertia('Reports/Show')
-async show() {
-  return {
+return {
     summary: 'Quick summary',
-    chartData: defer(() => this.buildChartData()),
-    tableData: defer(() => this.buildTable(), 'table'),
-  };
-}
+    chart: defer(() => this.buildChart()),
+    table: defer(() => this.buildTable(), 'table'), // props in the same group load in one request
+};
 ```
 
-Pass an options object for more control:
+The options form adds more control:
 
 ```ts
 defer(() => this.comments.latest(), {
-  group: 'comments',          // props in one group load in one request
-  rescue: true,               // if it throws: omitted and listed in rescuedProps, not a failed request
-  merge: { matchOn: 'id' },   // merge into existing client data (e.g. "load more"); takes merge() options
-  // deepMerge: true,          // or deep-merge nested objects
+    group: 'comments',
+    rescue: true,              // if it throws, the prop is left out and listed in rescuedProps
+    merge: { matchOn: 'id' },  // merge into the data the client already has
+    // deepMerge: true,
 });
 ```
 
----
+### Merge props
 
-# Merge Props
-
-Merge props allow the client to **merge new data with existing state**.
+Merge props add new data to the data the client already holds, instead of replacing it. A "load more" button is the typical use:
 
 ```ts
-import { merge } from 'inertia-nestjs';
+import { deepMerge, merge } from 'inertia-nestjs';
 
-@Get()
-@Inertia('Feed')
-async index() {
-  return {
-    posts: merge(() => this.posts.paginate()),
-  };
-}
+merge(() => posts);                       // append
+merge(() => posts, { matchOn: 'id' });    // replace items with the same id instead of duplicating them
+merge(() => paginator, { at: 'data' });   // merge paginator.data, replace the rest
+merge(() => messages, { prepend: true }); // prepend
+deepMerge(() => settings);                // merge nested objects recursively
 ```
 
-Options:
+`matchOn` is relative to the prop, not to `at`: with `at: 'data'`, match on `'data.id'`. A client reload with `reset: ['posts']` replaces the prop instead of merging it.
 
-```ts
-import { merge, deepMerge } from 'inertia-nestjs';
+### Once props
 
-merge(() => posts, { matchOn: 'id' });              // replace items with the same id instead of duplicating
-merge(() => paginator, { at: 'data' });             // merge only paginator.data, replace the rest
-merge(() => messages, { prepend: true });           // prepend instead of append
-deepMerge(() => settings);                          // recursively merge nested objects
-```
-
-`matchOn` paths are relative to the prop, not to `at` — with `at: 'data'`, match on `'data.id'`.
-
-A client reload with `reset: ['posts']` (sent as `X-Inertia-Reset`) replaces the prop instead of merging it.
-
----
-
-# Once Props
-
-Once props are resolved once and then remembered by the client, which skips them on later visits until they expire. Good for data that is expensive and rarely changes (permissions, plans, config).
+Once props are sent once and then remembered by the client, which skips them on later visits until they expire. They suit data that is expensive to compute and rarely changes:
 
 ```ts
 import { once } from 'inertia-nestjs';
 
 return {
-  permissions: once(() => this.permissions.forUser(user), { expiresIn: 60 * 60 * 1000 }), // 1 hour
-  plans: once(() => this.plans.all(), { key: 'plans-v2' }), // change the key to invalidate everyone's copy
-  config: once(() => this.config.public(), { fresh: true }), // resend this time anyway
+    plans: once(() => this.plans.all(), { key: 'plans-v2' }),  // change the key to invalidate every copy
+    config: once(() => this.config.public(), { expiresIn: 60 * 60 * 1000 }),
 };
 ```
 
-The client reports what it holds in `X-Inertia-Except-Once-Props`; those props are skipped on normal visits but always resolved on an explicit partial reload that asks for them.
-
-Two things to know:
-
-- **The client only reports once props on the page it is leaving.** A once prop used by a single page is sent again whenever the user comes back from another page. Once props pay off as **shared props** (from your `HandleInertiaRequests.share()`, present on every page) or for a page reloading itself.
-- **Give user-specific once props a per-user `key`.** Otherwise the client keeps a guest's value after sign-in (or another user's after switching accounts) until it expires:
+They work best as shared props, because the client only reports which once props it holds for the page it's leaving. Give user-specific values a per-user key, so the client doesn't keep a guest's value after sign-in:
 
 ```ts
-// in HandleInertiaRequests.share(req)
 permissions: once(() => this.permissions.forUser(user), {
-  key: `permissions:${user?.id ?? 'guest'}`,
-  expiresIn: 60_000,
+    key: `permissions:${user?.id ?? 'guest'}`,
+    expiresIn: 60_000,
 }),
 ```
 
----
+### Infinite scroll
 
-# Infinite Scroll
-
-`scroll()` feeds the client's `<InfiniteScroll>` component. Items under `wrapper` (default `'data'`) are appended as the user scrolls down, or prepended when scrolling up.
+`scroll()` feeds the client's `<InfiniteScroll>` component. Items under `wrapper` (default `'data'`) are appended as the user scrolls down, and prepended when scrolling up:
 
 ```ts
 import { scroll } from 'inertia-nestjs';
@@ -539,195 +509,148 @@ import { scroll } from 'inertia-nestjs';
 @Get('posts')
 @Inertia('Posts/Index')
 async index(@Query('page') page = '1') {
-  return {
-    posts: scroll(() => this.posts.paginate(Number(page)), {
-      // Pagination state for the client, from your paginator's shape:
-      metadata: (p) => ({
-        pageName: 'page',
-        currentPage: p.page,
-        previousPage: p.page > 1 ? p.page - 1 : null,
-        nextPage: p.hasMore ? p.page + 1 : null,
-      }),
-      // wrapper: 'items',   // if the list isn't under `data`
-      // defer: true,        // load after the first render
-    }),
-  };
+    return {
+        posts: scroll(() => this.posts.paginate(Number(page)), {
+            metadata: (p) => ({
+                pageName: 'page',
+                currentPage: p.page,
+                previousPage: p.page > 1 ? p.page - 1 : null,
+                nextPage: p.hasMore ? p.page + 1 : null,
+            }),
+        }),
+    };
 }
 ```
 
----
+Node has no standard paginator, so `metadata` maps your paginator's shape onto what the client expects. Add `defer: true` to load the first page after render.
 
-# Nested Props & Partial Reloads
+### BigInt values
+
+Props can contain `BigInt` values, for example `bigint` columns from Prisma or TypeORM. They're sent as `{ "$bigint": "…" }` and the v3 client turns them back into `BigInt`. There's nothing to configure; a plain `JSON.stringify` would throw on them.
+
+## Partial reloads and nested props
 
 Prop helpers work at any depth, and partial reloads accept dot paths:
 
 ```ts
 return {
-  auth: {
-    user: req.user,
-    permissions: lazy(() => this.getPermissions()),
-  },
-  stats: { visits: defer(() => this.countVisits()) },  // deferredProps: { default: ['stats.visits'] }
+    auth: {
+        user: req.user,
+        permissions: lazy(() => this.getPermissions()),
+    },
+    stats: { visits: defer(() => this.countVisits()) },
 };
 ```
 
 ```ts
-router.reload({ only: ['auth.permissions'] }); // returns { auth: { permissions: [...] } }
+router.reload({ only: ['auth.permissions'] });   // returns { auth: { permissions: [...] } }
 router.reload({ except: ['auth.permissions'] });
 ```
 
-Shared props (from `forRoot`, `share()` or your middleware) are listed by key in the page's `sharedProps`, which the v3 client uses to carry them over during instant visits. They are filtered by partial reloads like any other prop.
+Partial reloads always include `errors`, so stale validation errors get cleared. Shared props are listed in the page's `sharedProps`, and partial reloads filter them like any other prop.
 
----
+## Redirects, flash data and history
 
-# Asset Versioning
+### Flash data
 
-Force a full reload when assets change.
-
-```ts
-InertiaModule.forRoot({
-    version: '1.2.3',
-});
-```
-
-Dynamic version example:
-
-```ts
-version: () => readFileSync('public/build/manifest.json').toString();
-```
-
----
-
-# External Redirects
-
-To redirect outside the SPA:
-
-```ts
-@Post('logout')
-async logout(@Req() req: Request, @Res() res: Response) {
-  this.inertia.location(req, res, 'https://example.com');
-}
-```
-
----
-
-# URL Fragments in Redirects
-
-Redirects to a URL with a fragment (`/posts/1#comments`) just work: for Inertia visits the middleware answers with `409` + `X-Inertia-Redirect`, and the client visits that URL with the fragment intact. Prefetches and plain browser requests get the redirect unchanged.
-
-`preserveFragment()` keeps the fragment of the URL the client **requested** across your redirect. The browser never sends fragments to the server, so the client must request a URL that carries one — e.g. pass the current fragment along when posting from `/page#comments`:
-
-```tsx
-// client
-router.delete(`/posts/${id}/comments${window.location.hash}`);
-```
-
-```ts
-// server: the redirect to /page lands on /page#comments
-this.inertia.preserveFragment(res);
-res.redirect(303, '/page');
-```
-
----
-
-# BigInt Values
-
-Props can contain `BigInt` (e.g. `bigint` columns from Prisma or TypeORM). They are sent as `{ "$bigint": "<digits>" }` with `preserveBigIntegers: true`, and the v3 client turns them back into `BigInt`. Nothing to configure — a plain `JSON.stringify` would throw on them.
-
----
-
-# Flash Data
-
-Flash one-off data (e.g. a success toast) to be read on the **next** request only, separate from validation `errors`.
+Flash data is one-off data, such as a success toast, that the next request receives:
 
 ```ts
 @Post('users')
 async create(@Body() dto: CreateUserDto, @Res() res: Response) {
-  await this.users.create(dto);
-
-  this.inertia.flash(res, { message: 'User created!' });
-  res.redirect(303, '/users');
+    await this.users.create(dto);
+    this.inertia.flash(res, { message: 'User created.' });
+    res.redirect(303, '/users');
 }
 ```
 
-It is sent as the top-level `flash` field of the page object, so the client reads it via `usePage().flash.message` or the `router.on('flash', …)` event on the next page.
+The next page reads it with `usePage().flash.message`, or with `router.on('flash', …)`. Everything flashed in one response is merged, so calling `flash()` alongside a validation redirect keeps both. Flash data travels in a cookie; `cookie-parser` is optional.
 
-Everything flashed in one response is merged: calling `flash()` twice, or `flash()` plus a redirect back with validation errors, keeps all of it.
+`props.flash` is still filled in for backwards compatibility, but it's deprecated and will be removed in 2.0.
 
-> `props.flash` is still populated for backwards compatibility but is deprecated and will be removed in 2.0 — it also ends up in saved history state, so going back re-shows old toasts.
+### External redirects
 
----
-
-# History Encryption
-
-Encrypt a page's browser history entry.
+To leave the single-page app, for example after sign-out or for an OAuth provider:
 
 ```ts
-@Inertia('Payments/New', { encryptHistory: true })
-newPayment() {}
+@Post('logout')
+logout(@Req() req: Request, @Res() res: Response) {
+    this.inertia.location(req, res, 'https://example.com');
+}
 ```
 
----
+### URL fragments
 
-# Server‑Side Rendering (SSR)
+Redirecting to `/posts/1#comments` keeps the `#comments` fragment. For Inertia visits, the middleware answers with `409` and `X-Inertia-Redirect`, and the client follows it with the fragment intact.
 
-`inertia-nestjs` supports optional **server-side rendering**.
+`preserveFragment(res)` carries over the fragment of the URL the client requested. Browsers never send fragments to the server, so the client has to include it:
 
-Enable SSR:
+```tsx
+router.delete(`/posts/${id}/comments${window.location.hash}`);
+```
+
+```ts
+this.inertia.preserveFragment(res);
+res.redirect(303, '/posts');   // lands on /posts#comments
+```
+
+### Asset versioning
+
+When the version changes, the next navigation does a full page reload, so users pick up the new frontend:
 
 ```ts
 InertiaModule.forRoot({
-    rootView: 'app',
-    version: '1.0.0',
+    version: () => readFileSync('public/build/manifest.json', 'utf8'),
+});
+```
 
+### History encryption
+
+`@Inertia('Payments/New', { encryptHistory: true })` encrypts that page's data in the browser history, so it can't be read back once the client clears its history key, for example on sign-out with `router.clearHistory()`. Set `encryptHistory: true` in `forRoot()` to encrypt every page.
+
+## Server-side rendering (SSR)
+
+Turn on SSR in the module options and run the SSR server next to your app:
+
+```ts
+InertiaModule.forRoot({
     ssr: {
         enabled: true,
         url: 'http://127.0.0.1:13714',
-        exclude: ['/admin/*'], // skip SSR for these routes (falls back to CSR)
+        exclude: ['/admin/*'], // client-render these routes
     },
 });
 ```
 
-If the SSR server is unavailable or the bundle is missing, the adapter automatically **falls back to client-side rendering**.
-
-Without `bundlePath`, the adapter looks for `bootstrap/ssr/ssr.mjs` (what the scaffold builds) and `bootstrap/ssr/ssr.js`. Only set `bundlePath` for a different location — and make it match your build exactly, since a wrong path silently turns SSR off.
-
-`exclude` takes glob patterns matched against the page URL: a plain path (`/admin`) matches only that exact path; append `*` (`/admin/*`) to match everything under it. Useful for excluding auth-gated dashboards from SSR while keeping it for public/SEO-critical pages.
-
-For a one-off route that doesn't fit cleanly into a URL pattern (e.g. a single page using a browser-only widget), skip SSR per-route instead:
-
-```ts
-@Get('reports/:id/live-chart')
-@Inertia('Reports/LiveChart', { ssr: false })
-show() { ... }
+```bash
+npm run build:ssr && npm run serve:ssr   # scripts added by the scaffold
 ```
 
----
+- **Fallback:** if the SSR server is down, slower than `timeout` (5 s by default), or the bundle is missing, the page is rendered in the browser instead, with no error for the user.
+- **Bundle location:** the adapter finds `bootstrap/ssr/ssr.mjs` or `bootstrap/ssr/ssr.js` on its own. Only set `bundlePath` for another location, and make it match your build exactly, because a wrong path silently turns SSR off.
+- **`exclude`:** takes glob patterns. `/admin` matches only that path, and `/admin/*` matches everything under it. For a single route, use `@Inertia('Reports/Live', { ssr: false })`.
 
-# Example SSR Entry
+### SSR entry: React
 
-```ts
+```tsx
 import { createInertiaApp } from '@inertiajs/react';
 import createServer from '@inertiajs/react/server';
 import ReactDOMServer from 'react-dom/server';
 
-createServer(page =>
-  createInertiaApp({
-    page,
-    render: ReactDOMServer.renderToString,
-
-    resolve: async name => {
-      const pages = import.meta.glob('./pages/**/*.tsx');
-      const module = await pages[`./pages/${name}.tsx`]();
-      return module.default;
-    },
-
-    setup: ({ App, props }) => <App {...props} />,
-  }),
+createServer((page) =>
+    createInertiaApp({
+        page,
+        render: ReactDOMServer.renderToString,
+        resolve: async (name) => {
+            const pages = import.meta.glob('./pages/**/*.tsx');
+            return ((await pages[`./pages/${name}.tsx`]()) as any).default;
+        },
+        setup: ({ App, props }) => <App {...props} />,
+    }),
 );
 ```
 
-Vue:
+### SSR entry: Vue
 
 ```ts
 import { createSSRApp, h } from 'vue';
@@ -735,31 +658,28 @@ import { renderToString } from 'vue/server-renderer';
 import { createInertiaApp } from '@inertiajs/vue3';
 import createServer from '@inertiajs/vue3/server';
 
-createServer(page =>
-  createInertiaApp({
-    page,
-    render: renderToString,
-
-    resolve: async name => {
-      const pages = import.meta.glob('./pages/**/*.vue');
-      const module = await pages[`./pages/${name}.vue`]();
-      return module.default;
-    },
-
-    setup: ({ App, props, plugin }) => createSSRApp({ render: () => h(App, props) }).use(plugin),
-  }),
+createServer((page) =>
+    createInertiaApp({
+        page,
+        render: renderToString,
+        resolve: async (name) => {
+            const pages = import.meta.glob('./pages/**/*.vue');
+            return ((await pages[`./pages/${name}.vue`]()) as any).default;
+        },
+        setup: ({ App, props, plugin }) => createSSRApp({ render: () => h(App, props) }).use(plugin),
+    }),
 );
 ```
 
----
+## Testing
 
-# Testing
+`assertInertia` gives a fluent way to check Inertia responses in e2e tests:
 
 ```ts
 import { assertInertia, assertInertiaLocation } from 'inertia-nestjs';
-import * as request from 'supertest';
+import request from 'supertest';
 
-it('returns users page', async () => {
+it('lists users', async () => {
     const res = await request(app.getHttpServer())
         .get('/users')
         .set('X-Inertia', 'true')
@@ -767,39 +687,42 @@ it('returns users page', async () => {
         .expect(200);
 
     assertInertia(res.body, (page) => {
-        page.component('Users/Index')
-            .has('users')
-            .where('users[0].name', 'Alice');
+        page.component('Users/Index').has('users').where('users[0].name', 'Alice');
     });
 });
 
-it('redirects to external URL', async () => {
-    const res = await request(app.getHttpServer())
-        .post('/logout')
-        .set('X-Inertia', 'true')
-        .expect(409);
-
+it('redirects outside the app', async () => {
+    const res = await request(app.getHttpServer()).post('/logout').set('X-Inertia', 'true').expect(409);
     assertInertiaLocation(res.headers, 'https://example.com');
 });
 ```
 
----
-
-# API Reference
+## API reference
 
 ### `InertiaModule.forRoot(options)`
 
-| Option         | Type                   | Default     | Description                   |
-| -------------- | ---------------------- | ----------- | ----------------------------- |
-| rootView       | string                 | `'app'`     | Root template                 |
-| version        | string \| () => string | `''`        | Asset version                 |
-| sharedProps    | object                 | `{}`        | Props shared with all pages   |
-| encryptHistory | boolean                | `false`     | Encrypt history for all pages |
-| ssr            | object                 | `undefined` | SSR configuration             |
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `rootView` | `string` | `'app'` | Template rendered on the first visit |
+| `version` | `string \| () => string \| Promise<string>` | `''` | Asset version; a mismatch forces a full reload |
+| `sharedProps` | `object \| () => object` | `{}` | Props added to every page |
+| `encryptHistory` | `boolean` | `false` | Encrypt the history entry of every page |
+| `ssr` | `SsrOptions` | off | Server-side rendering (see below) |
+| `handleExceptionsUsing` | `(error) => response \| void` | none | Render error pages for unhandled errors |
+
+### `SsrOptions`
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `enabled` | `boolean` | `true` | Turn SSR on or off |
+| `url` | `string` | `http://127.0.0.1:13714` | Address of the SSR server |
+| `timeout` | `number` | `5000` | Milliseconds before falling back to client rendering |
+| `bundlePath` | `string` | auto-detected | SSR bundle location, when it isn't `bootstrap/ssr/ssr.mjs` or `.js` |
+| `exclude` | `string[]` | `[]` | Glob patterns of paths to render in the browser |
 
 ### `InertiaModule.forRootAsync(options)`
 
-For config-driven setup — same shape as any Nest async provider:
+The usual Nest async provider shape:
 
 ```ts
 InertiaModule.forRootAsync({
@@ -812,23 +735,33 @@ InertiaModule.forRootAsync({
 });
 ```
 
----
+### Prop helpers
 
-# Prop Helpers
+| Helper | Behaviour |
+| --- | --- |
+| `lazy(fn)` | Computed only when a partial reload asks for it |
+| `always(fn)` | Included in every response, including partial reloads |
+| `defer(fn, group?)` or `defer(fn, { group, rescue, merge, deepMerge })` | Loaded right after the first render; `rescue` leaves a failing prop out instead of failing the request |
+| `merge(fn, { matchOn, at, prepend })` | Merged into the data the client already has |
+| `deepMerge(fn, { matchOn })` | Merged recursively |
+| `once(fn, { key, expiresIn, fresh })` | Sent once, then skipped while the client holds it |
+| `scroll(fn, { metadata, wrapper, defer })` | Paginated data for `<InfiniteScroll>` |
 
-| Helper              | Description                           |
-| ------------------- | ------------------------------------- |
-| `lazy(fn)`          | Only evaluated during partial reloads |
-| `always(fn)`        | Always evaluated                      |
-| `defer(fn, group?, rescue?)` | Loaded asynchronously; with `rescue: true` a throwing `fn` is omitted and listed in `rescuedProps` instead of failing the request |
-| `merge(fn, { prepend?, at?, matchOn? })` | Append (or prepend) new data to existing client data |
-| `deepMerge(fn, { matchOn? })` | Deep-merge nested objects with existing client data |
-| `defer(fn, { group?, rescue?, merge?, deepMerge? })` | Deferred, optionally merged into existing client data |
-| `once(fn, { key?, expiresIn?, fresh? })` | Resolved once, then skipped while the client holds it |
-| `scroll(fn, { metadata, wrapper?, defer? })` | Paginated data for `<InfiniteScroll>` |
+### `InertiaService`
 
----
+| Method | Purpose |
+| --- | --- |
+| `render(req, res, component, { props, encryptHistory })` | Render a page manually |
+| `share(key, value, req)` | Share a prop for this request |
+| `flash(res, data)` | Flash data to the next request |
+| `redirectBack(req, res)` | Redirect to the previous page on the same site |
+| `location(req, res, url)` | Redirect outside the app |
+| `preserveFragment(res)` | Keep the requested URL's `#fragment` across a redirect |
 
-# License
+## Contributing
 
-MIT
+Issues and pull requests are welcome on [GitHub](https://github.com/ImSidow/inertia-nestjs). For a bug, include your NestJS version, the HTTP platform (Express, Fastify or `NodeAdapter`) and the Inertia client version.
+
+## License
+
+[MIT](LICENSE)

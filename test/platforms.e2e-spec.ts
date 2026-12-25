@@ -3,8 +3,6 @@
  * platform-neutral Nest APIs (@Redirect, @Res({ passthrough }), exceptions),
  * the way a real app would.
  */
-import * as fs from 'node:fs';
-import * as path from 'node:path';
 import {
     BadRequestException,
     Controller,
@@ -17,12 +15,9 @@ import {
     Redirect,
     Res,
 } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
-import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import type { NestExpressApplication } from '@nestjs/platform-express';
-import Handlebars from 'handlebars';
 import request from 'supertest';
+import { createPlatformApp, PLATFORMS } from './support/platform-app';
 import {
     HandleInertiaRequests,
     Inertia,
@@ -31,11 +26,6 @@ import {
     InertiaValidate,
     lazy,
 } from '../src';
-
-const VIEWS = path.join(__dirname, 'fixtures', 'views');
-Handlebars.registerHelper('json', (value: unknown) =>
-    JSON.stringify(value).replace(/</g, '\\u003c'),
-);
 
 /** Header-only slice of a response that both Express and Fastify support. */
 type HeaderRes = { header(name: string, value: string): unknown };
@@ -96,37 +86,16 @@ class AppModule implements NestModule {
     }
 }
 
-async function createApp(platform: 'express' | 'fastify'): Promise<INestApplication> {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-
-    if (platform === 'express') {
-        const app = moduleRef.createNestApplication<NestExpressApplication>();
-        app.engine('hbs', (file: string, data: object, cb: (e: unknown, html?: string) => void) =>
-            cb(null, Handlebars.compile(fs.readFileSync(file, 'utf8'))(data)),
-        );
-        app.setBaseViewsDir(VIEWS);
-        app.setViewEngine('hbs');
-        await app.init();
-        return app;
-    }
-
-    const app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
-    app.setViewEngine({ engine: { handlebars: Handlebars }, templates: VIEWS, viewExt: 'hbs' } as never);
-    await app.init();
-    await app.getHttpAdapter().getInstance().ready();
-    return app;
-}
-
 const inertia = { 'X-Inertia': 'true', 'X-Inertia-Version': '1.0.0' };
 const cookieHeader = (res: request.Response) =>
     ([] as string[]).concat(res.headers['set-cookie'] ?? []).map((c) => c.split(';')[0]).join('; ');
 
-describe.each(['express', 'fastify'] as const)('Inertia flows on %s', (platform) => {
+describe.each(PLATFORMS)('Inertia flows on %s', (platform) => {
     let app: INestApplication;
     const http = () => request(app.getHttpServer());
 
     beforeAll(async () => {
-        app = await createApp(platform);
+        app = await createPlatformApp(AppModule, platform, { views: true });
     });
 
     afterAll(async () => {

@@ -1,4 +1,4 @@
-import { CookieOptions, InertiaHttpAdapter } from './http-adapter.interface';
+import { CookieOptions, InertiaHttpAdapter, ViewRenderer } from './http-adapter.interface';
 import { HttpRequestLike, HttpResponseLike } from './http-types';
 
 function normalizeHeaderName(name: string): string {
@@ -141,6 +141,7 @@ export const inertiaHttpAdapter: InertiaHttpAdapter = {
         res: HttpResponseLike,
         view: string,
         locals: Record<string, unknown>,
+        fallback?: ViewRenderer,
     ): Promise<void> {
         const responseState = this.raw(res);
 
@@ -218,9 +219,16 @@ export const inertiaHttpAdapter: InertiaHttpAdapter = {
             return;
         }
 
+        // @nestjs/platform-node (and any other platform without res.render):
+        // Nest's own adapter renders and sends the view, as for @Render().
+        if (fallback) {
+            await fallback(res, view, locals);
+            return;
+        }
+
         throw new Error(
             'Response object does not support render(). Make sure a view engine is configured ' +
-                '(Express: app.setViewEngine(); Fastify: @fastify/view via app.setViewEngine()).',
+                '(app.setViewEngine(); on Fastify via @fastify/view).',
         );
     },
 
