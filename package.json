@@ -1,15 +1,29 @@
 {
     "name": "inertia-nestjs",
     "version": "1.7.0",
-    "description": "Platform-agnostic NestJS adapter for Inertia.js",
+    "description": "Inertia.js adapter for NestJS: build React and Vue single-page apps with NestJS controllers, SSR, validation and Inertia v3 props. Works with Express, Fastify and NodeAdapter.",
     "license": "MIT",
     "keywords": [
         "nestjs",
+        "nest",
         "inertia",
         "inertiajs",
-        "spa",
+        "inertia-adapter",
+        "nestjs-inertia",
+        "inertia-nestjs",
+        "react",
+        "vue",
+        "vue3",
         "ssr",
-        "adapter"
+        "server-side-rendering",
+        "spa",
+        "single-page-application",
+        "monolith",
+        "express",
+        "fastify",
+        "vite",
+        "typescript",
+        "laravel-inertia"
     ],
     "main": "./dist/index.js",
     "types": "./dist/index.d.ts",
@@ -80,5 +94,6 @@
     "bugs": {
         "url": "https://github.com/ImSidow/inertia-nestjs/issues"
     },
-    "homepage": "https://github.com/ImSidow/inertia-nestjs#readme"
+    "homepage": "https://github.com/ImSidow/inertia-nestjs#readme",
+    "author": "ImSidow"
 }
