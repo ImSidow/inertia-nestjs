@@ -1,6 +1,6 @@
 {
     "name": "inertia-nestjs",
-    "version": "1.7.0",
+    "version": "1.7.1",
     "description": "Inertia.js adapter for NestJS: build React and Vue single-page apps with NestJS controllers, SSR, validation and Inertia v3 props. Works with Express, Fastify and NodeAdapter.",
     "license": "MIT",
     "keywords": [
