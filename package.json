@@ -1,7 +1,7 @@
 {
     "name": "inertia-nestjs",
     "version": "1.7.1",
-    "description": "Inertia.js adapter for NestJS: build React and Vue single-page apps with NestJS controllers, SSR, validation and Inertia v3 props. Works with Express, Fastify and NodeAdapter.",
+    "description": "Inertia.js adapter for NestJS: build React, Vue and Svelte single-page apps with NestJS controllers, SSR, validation and Inertia v3 props. Works with Express, Fastify and NodeAdapter.",
     "license": "MIT",
     "keywords": [
         "nestjs",
@@ -14,6 +14,7 @@
         "react",
         "vue",
         "vue3",
+        "svelte",
         "ssr",
         "server-side-rendering",
         "spa",

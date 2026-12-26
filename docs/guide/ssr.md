@@ -1,5 +1,5 @@
 ---
-description: "Server-side rendering for Inertia.js in NestJS with React or Vue, with automatic fallback to client rendering."
+description: "Server-side rendering for Inertia.js in NestJS with React, Vue or Svelte, with automatic fallback to client rendering."
 ---
 
 # Server-side rendering (SSR)
@@ -61,6 +61,27 @@ createServer((page) =>
             return ((await pages[`./pages/${name}.vue`]()) as any).default;
         },
         setup: ({ App, props, plugin }) => createSSRApp({ render: () => h(App, props) }).use(plugin),
+    }),
+);
+```
+
+## SSR entry: Svelte
+
+Svelte has no `render` option: `setup` renders with `svelte/server` and returns its result. Set page titles with `<svelte:head><title>…</title></svelte:head>`; there is no `title` callback.
+
+```ts
+import { createInertiaApp } from '@inertiajs/svelte';
+import createServer from '@inertiajs/svelte/server';
+import { render } from 'svelte/server';
+
+createServer((page) =>
+    createInertiaApp({
+        page,
+        resolve: (name) => {
+            const pages = import.meta.glob('./pages/**/*.svelte');
+            return pages[`./pages/${name}.svelte`]() as any;
+        },
+        setup: ({ App, props }) => render(App, { props }),
     }),
 );
 ```

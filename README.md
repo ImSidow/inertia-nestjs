@@ -1,6 +1,6 @@
 # inertia-nestjs
 
-**The Inertia.js adapter for NestJS.** Build React or Vue single-page apps on top of your NestJS controllers, with no REST or GraphQL API and no client-side router.
+**The Inertia.js adapter for NestJS.** Build React, Vue or Svelte single-page apps on top of your NestJS controllers, with no REST or GraphQL API and no client-side router.
 
 **Documentation: [imsidow.github.io/inertia-nestjs](https://imsidow.github.io/inertia-nestjs/)**
 
@@ -18,7 +18,7 @@ async index() {
 }
 ```
 
-Your controller returns props, and `inertia-nestjs` hands them to a React or Vue page component, `resources/js/pages/Users/Index.tsx` here. Links and forms navigate without full page reloads, while routing, auth, validation and data loading stay on the server, where NestJS already handles them well.
+Your controller returns props, and `inertia-nestjs` hands them to a React, Vue or Svelte page component, `resources/js/pages/Users/Index.tsx` here. Links and forms navigate without full page reloads, while routing, auth, validation and data loading stay on the server, where NestJS already handles them well.
 
 ## Why inertia-nestjs
 
@@ -27,12 +27,12 @@ Your controller returns props, and `inertia-nestjs` hands them to a React or Vue
 - **Server-side rendering** with automatic fallback to client rendering when the SSR server is down, slow or excluded for a route.
 - **Validation that feels like Laravel**: `class-validator` errors are flashed and shown next to each field after a redirect back, with no extra code in your handlers.
 - **Error pages**: render your own 404 and 500 page components instead of raw JSON.
-- **One-command setup**: `npx inertia-nestjs react` or `npx inertia-nestjs vue` scaffolds Vite, SSR and the root template.
+- **One-command setup**: `npx inertia-nestjs react`, `vue` or `svelte` scaffolds Vite, SSR and the root template.
 - **Testing helpers** to assert Inertia responses in your e2e tests.
 
 ### Inertia v3 protocol support
 
-Targets the Inertia **v3** protocol and client (`@inertiajs/react` / `@inertiajs/vue3` 3.x).
+Targets the Inertia **v3** protocol and client (`@inertiajs/react` / `@inertiajs/vue3` / `@inertiajs/svelte` 3.x).
 
 | Feature | Supported | API |
 | :--- | :--- | :--- |
@@ -57,7 +57,7 @@ Targets the Inertia **v3** protocol and client (`@inertiajs/react` / `@inertiajs
 | Precognition | Not yet | |
 | DevTools protocol | Not yet | |
 
-The design follows [inertia-laravel](https://github.com/inertiajs/inertia-laravel), the official adapter, so the Inertia docs apply almost word for word. Every release runs the full test suite on Node 20, 22 and 24 against NestJS 10, 11 and 12. Before release, it is also checked in real React and Vue apps on Express, Fastify and `NodeAdapter`, in Chromium, Firefox and WebKit.
+The design follows [inertia-laravel](https://github.com/inertiajs/inertia-laravel), the official adapter, so the Inertia docs apply almost word for word. Every release runs the full test suite on Node 20, 22 and 24 against NestJS 10, 11 and 12. Before release, it is also checked in real React, Vue and Svelte apps on Express, Fastify and `NodeAdapter`, in Chromium, Firefox and WebKit.
 
 ## Contents
 
@@ -86,6 +86,7 @@ Then add the Inertia client for your frontend:
 ```bash
 npm install @inertiajs/react   # React
 npm install @inertiajs/vue3    # Vue 3
+npm install @inertiajs/svelte  # Svelte 5
 ```
 
 **Requirements:** Node 20 or newer, and NestJS 10, 11 or 12 on Express, Fastify or `@nestjs/platform-node` (NestJS 12.3+). NestJS 12 ships as ES modules, which this package loads through Node's `require()` of ES modules, so NestJS 12 needs Node 20.19+ or 22.12+. Use the Inertia v3 client.
@@ -97,6 +98,7 @@ In an existing NestJS project, one command sets up the frontend:
 ```bash
 npx inertia-nestjs react   # React + Vite
 npx inertia-nestjs vue     # Vue 3 + Vite
+npx inertia-nestjs svelte  # Svelte 5 + Vite
 ```
 
 It adds:
@@ -182,7 +184,7 @@ Three details matter here:
 
 - **Escape `<` in the page JSON.** The `json` helper (see the next section) replaces `<` with `\u003c`. A plain `JSON.stringify(page)` lets any prop containing `</script>`, such as a user's display name, break out of the tag and run script.
 - **Use the `<script data-page="app">` tag.** The v3 client reads the page from there. The older `data-page` attribute on the `#app` div isn't picked up, and the page never mounts.
-- **Output `ssrBody` as is.** The v3 SSR server already includes the page script and the `#app` root. Wrapping it in another `#app` div makes React and Vue re-render from scratch instead of hydrating. Templates scaffolded before 1.6.0 have this problem; update them to match the one above.
+- **Output `ssrBody` as is.** The v3 SSR server already includes the page script and the `#app` root. Wrapping it in another `#app` div makes React, Vue and Svelte re-render from scratch instead of hydrating. Templates scaffolded before 1.6.0 have this problem; update them to match the one above.
 
 With EJS, the body is the same:
 
@@ -696,6 +698,27 @@ createServer((page) =>
             return ((await pages[`./pages/${name}.vue`]()) as any).default;
         },
         setup: ({ App, props, plugin }) => createSSRApp({ render: () => h(App, props) }).use(plugin),
+    }),
+);
+```
+
+### SSR entry: Svelte
+
+Svelte has no `render` option: `setup` renders with `svelte/server` and returns its result. Set page titles with `<svelte:head><title>…</title></svelte:head>`; there is no `title` callback.
+
+```ts
+import { createInertiaApp } from '@inertiajs/svelte';
+import createServer from '@inertiajs/svelte/server';
+import { render } from 'svelte/server';
+
+createServer((page) =>
+    createInertiaApp({
+        page,
+        resolve: (name) => {
+            const pages = import.meta.glob('./pages/**/*.svelte');
+            return pages[`./pages/${name}.svelte`]() as any;
+        },
+        setup: ({ App, props }) => render(App, { props }),
     }),
 );
 ```

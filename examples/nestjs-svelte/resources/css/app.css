@@ -1,0 +1,2 @@
+/* Vite skips an empty CSS file, which would leave /build/app.css missing. */
+body { margin: 0; }

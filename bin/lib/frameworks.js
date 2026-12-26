@@ -17,6 +17,12 @@ const FRAMEWORKS = {
     devDependencies: ['vite', '@vitejs/plugin-vue', 'vue-tsc'],
     ssrEntry: 'resources/js/ssr.ts',
   },
+  svelte: {
+    template: 'svelte',
+    dependencies: ['@inertiajs/svelte', '@inertiajs/vite', 'svelte'],
+    devDependencies: ['vite', '@sveltejs/vite-plugin-svelte', 'svelte-check'],
+    ssrEntry: 'resources/js/ssr.ts',
+  },
 };
 
 module.exports = { FRAMEWORKS };

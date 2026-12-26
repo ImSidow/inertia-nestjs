@@ -3,7 +3,7 @@
 
 const site = 'https://imsidow.github.io/inertia-nestjs/';
 const description =
-    'Inertia.js adapter for NestJS: build React and Vue single-page apps with NestJS controllers, SSR, validation and Inertia v3 props. Works with Express, Fastify and NodeAdapter.';
+    'Inertia.js adapter for NestJS: build React, Vue and Svelte single-page apps with NestJS controllers, SSR, validation and Inertia v3 props. Works with Express, Fastify and NodeAdapter.';
 
 export default {
     title: 'inertia-nestjs',

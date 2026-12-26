@@ -1,5 +1,5 @@
 ---
-description: "Install inertia-nestjs, scaffold a React or Vue frontend with one command, and render your first Inertia page from a NestJS controller."
+description: "Install inertia-nestjs, scaffold a React, Vue or Svelte frontend with one command, and render your first Inertia page from a NestJS controller."
 ---
 
 # Installation and quick start
@@ -13,6 +13,7 @@ Then add the Inertia client for your frontend:
 ```bash
 npm install @inertiajs/react   # React
 npm install @inertiajs/vue3    # Vue 3
+npm install @inertiajs/svelte  # Svelte 5
 ```
 
 **Requirements:** Node 20 or newer, and NestJS 10, 11 or 12 on Express, Fastify or `@nestjs/platform-node` (NestJS 12.3+). NestJS 12 ships as ES modules, which this package loads through Node's `require()` of ES modules, so NestJS 12 needs Node 20.19+ or 22.12+. Use the Inertia v3 client.
@@ -24,6 +25,7 @@ In an existing NestJS project, one command sets up the frontend:
 ```bash
 npx inertia-nestjs react   # React + Vite
 npx inertia-nestjs vue     # Vue 3 + Vite
+npx inertia-nestjs svelte  # Svelte 5 + Vite
 ```
 
 It adds:

@@ -4,7 +4,7 @@ description: "Which Inertia.js v3 protocol features inertia-nestjs supports, and
 
 # Inertia v3 protocol support
 
-Targets the Inertia **v3** protocol and client (`@inertiajs/react` / `@inertiajs/vue3` 3.x).
+Targets the Inertia **v3** protocol and client (`@inertiajs/react` / `@inertiajs/vue3` / `@inertiajs/svelte` 3.x).
 
 | Feature | Supported | API |
 | :--- | :--- | :--- |

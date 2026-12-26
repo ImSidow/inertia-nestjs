@@ -33,7 +33,7 @@ Three details matter here:
 
 - **Escape `<` in the page JSON.** The `json` helper (registered in [`main.ts`](./platforms)) replaces `<` with `\u003c`. A plain `JSON.stringify(page)` lets any prop containing `</script>`, such as a user's display name, break out of the tag and run script.
 - **Use the `<script data-page="app">` tag.** The v3 client reads the page from there. The older `data-page` attribute on the `#app` div isn't picked up, and the page never mounts.
-- **Output `ssrBody` as is.** The v3 SSR server already includes the page script and the `#app` root. Wrapping it in another `#app` div makes React and Vue re-render from scratch instead of hydrating. Templates scaffolded before 1.6.0 have this problem; update them to match the one above.
+- **Output `ssrBody` as is.** The v3 SSR server already includes the page script and the `#app` root. Wrapping it in another `#app` div makes React, Vue and Svelte re-render from scratch instead of hydrating. Templates scaffolded before 1.6.0 have this problem; update them to match the one above.
 
 With EJS, the body is the same:
 

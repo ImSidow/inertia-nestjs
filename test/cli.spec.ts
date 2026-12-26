@@ -511,18 +511,19 @@ export class AppModule {}
   });
 });
 
-describe('frameworks (react, vue)', () => {
+describe('frameworks (react, vue, svelte)', () => {
   const { FRAMEWORKS } = require('../bin/lib/frameworks') as {
     FRAMEWORKS: Record<string, { template: string; dependencies: string[]; devDependencies: string[]; ssrEntry: string }>;
   };
   const templates = path.join(__dirname, '..', 'templates');
 
-  it('offers react and vue', () => {
-    expect(Object.keys(FRAMEWORKS).sort()).toEqual(['react', 'vue']);
+  it('offers react, vue and svelte', () => {
+    expect(Object.keys(FRAMEWORKS).sort()).toEqual(['react', 'svelte', 'vue']);
     expect(FRAMEWORKS.vue.dependencies).toEqual(['@inertiajs/vue3', '@inertiajs/vite', 'vue']);
+    expect(FRAMEWORKS.svelte.dependencies).toEqual(['@inertiajs/svelte', '@inertiajs/vite', 'svelte']);
   });
 
-  for (const name of ['react', 'vue']) {
+  for (const name of ['react', 'vue', 'svelte']) {
     it(`${name}: the template has its entries, the shared view, and an ssr.mjs bundle`, () => {
       const dir = path.join(templates, FRAMEWORKS[name].template);
       const ext = name === 'react' ? 'tsx' : 'ts';
@@ -530,6 +531,8 @@ describe('frameworks (react, vue)', () => {
         expect(fs.existsSync(path.join(dir, file)), file).toBe(true);
       }
       expect(fs.readFileSync(path.join(dir, 'vite.config.mts'), 'utf8')).toContain("entryFileNames: 'ssr.mjs'");
+      // Without it browsers render the page in quirks mode.
+      expect(fs.readFileSync(path.join(dir, 'views/app.hbs'), 'utf8').startsWith('<!DOCTYPE html>')).toBe(true);
       expect(fs.readFileSync(path.join(dir, 'views/app.hbs'), 'utf8')).toBe(
         fs.readFileSync(path.join(templates, 'react', 'views/app.hbs'), 'utf8'),
       );
@@ -543,6 +546,14 @@ describe('frameworks (react, vue)', () => {
     const written = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
     expect(written.scripts['build:server']).toBe('vite build --ssr resources/js/ssr.ts');
     expect(written.scripts['serve:ssr']).toBe('node bootstrap/ssr/ssr.mjs');
+  });
+
+  it('svelte: the entries load .svelte pages and SSR renders with svelte/server', () => {
+    const dir = path.join(templates, 'svelte');
+    const read = (file: string) => fs.readFileSync(path.join(dir, file), 'utf8');
+    expect(read('resources/js/app.ts')).toContain("import.meta.glob<ResolvedComponent>('./pages/**/*.svelte')");
+    expect(read('resources/js/ssr.ts')).toContain("import { render } from 'svelte/server'");
+    expect(read('vite.config.mts')).toContain("from '@sveltejs/vite-plugin-svelte'");
   });
 });
 
