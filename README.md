@@ -2,6 +2,8 @@
 
 **The Inertia.js adapter for NestJS.** Build React or Vue single-page apps on top of your NestJS controllers, with no REST or GraphQL API and no client-side router.
 
+**Documentation: [imsidow.github.io/inertia-nestjs](https://imsidow.github.io/inertia-nestjs/)**
+
 [![npm version](https://img.shields.io/npm/v/inertia-nestjs.svg)](https://www.npmjs.com/package/inertia-nestjs)
 [![npm downloads](https://img.shields.io/npm/dm/inertia-nestjs.svg)](https://www.npmjs.com/package/inertia-nestjs)
 [![CI](https://github.com/ImSidow/inertia-nestjs/actions/workflows/ci.yml/badge.svg)](https://github.com/ImSidow/inertia-nestjs/actions/workflows/ci.yml)
@@ -27,6 +29,33 @@ Your controller returns props, and `inertia-nestjs` hands them to a React or Vue
 - **Error pages**: render your own 404 and 500 page components instead of raw JSON.
 - **One-command setup**: `npx inertia-nestjs react` or `npx inertia-nestjs vue` scaffolds Vite, SSR and the root template.
 - **Testing helpers** to assert Inertia responses in your e2e tests.
+
+### Inertia v3 protocol support
+
+Targets the Inertia **v3** protocol and client (`@inertiajs/react` / `@inertiajs/vue3` 3.x).
+
+| Feature | Supported | API |
+| :--- | :--- | :--- |
+| Page object, asset versioning (`409`), `Vary: X-Inertia` | Yes | `InertiaModule.forRoot({ version })` |
+| Shared data and shared prop keys (`sharedProps`) | Yes | `sharedProps`, `HandleInertiaRequests.share()` |
+| Partial reloads, nested (dot-path) props | Yes | `only` / `except` on the client |
+| Optional, always and deferred props | Yes | `lazy()`, `always()`, `defer()` |
+| Rescued deferred props | Yes | `defer(fn, { rescue: true })` |
+| Merge, prepend and deep merge, `matchOn` | Yes | `merge()`, `deepMerge()`, `defer(fn, { merge })` |
+| Once props | Yes | `once()` |
+| Infinite scroll | Yes | `scroll()` |
+| Validation errors | Yes | `InertiaValidationPipe`, `@InertiaValidate()` |
+| Flash data | Yes | `InertiaService.flash()` |
+| Redirects (`303`), external and fragment redirects | Yes | `location()`, `preserveFragment()` |
+| History encryption | Yes | `encryptHistory` |
+| Big integers | Yes | `preserveBigIntegers` |
+| Error pages through Inertia | Yes | `handleExceptionsUsing` |
+| Server-side rendering | Yes | `ssr` options |
+| Testing helpers | Yes | `inertia-nestjs/testing` |
+| Named error bags (`X-Inertia-Error-Bag`) | Not yet | |
+| Live props | Not yet | |
+| Precognition | Not yet | |
+| DevTools protocol | Not yet | |
 
 The design follows [inertia-laravel](https://github.com/inertiajs/inertia-laravel), the official adapter, so the Inertia docs apply almost word for word. Every release runs the full test suite on Node 20, 22 and 24 against NestJS 10, 11 and 12. Before release, it is also checked in real React and Vue apps on Express, Fastify and `NodeAdapter`, in Chromium, Firefox and WebKit.
 
